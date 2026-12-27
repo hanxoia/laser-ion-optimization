@@ -1,0 +1,14 @@
+tmp/
+raw/
+build/
+results/
+!docs/results/
+.venv*/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.pickle
+*.log
+.env*
+.idea/
+.vscode/

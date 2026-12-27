@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>质子能量图 · 离线采样实验</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#152d39;--paper:#f4f6f5;--teal:#007466;--line:#d9e2e3;--muted:#556a73;--mono:Consolas,monospace}
+body{margin:0;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;background:var(--paper)}
+h1,h2,h3,p,figure{margin:0}
+button,select,input{font:inherit;cursor:pointer;color:inherit}
+button,select{background:white;border:1px solid #bdcbce;border-radius:6px;padding:6px 11px}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #df7030;outline-offset:2px}
+a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:4px}
+.wrap{width:min(1136px,94%);margin:auto}
+header{background:#122b37;color:white}
+header .wrap,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header .wrap{min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.04em}
+.brand svg{width:31px}
+.brand small{font-weight:500;color:#b5cbd0;border-left:1px solid #577481;padding-left:14px;font-size:13px}
+header a{color:#b3efdc;font-size:14px}
+.intro{margin:26px 0 22px;gap:4px}
+.eyebrow{font:600 12px/1.6 var(--mono);letter-spacing:.11em;color:var(--teal)}
+h1{font-size:clamp(23px,2.6vw,34px);line-height:1.3;margin:6px 0}
+p{color:var(--muted)}
+h2{font-size:19px}
+h3{font-size:15px}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;margin:17px 0;overflow:hidden}
+.controls{padding:16px 23px;background:#fcfefe;border-bottom:1px solid var(--line)}
+.methods{display:flex;gap:5px;background:#edf2f3;padding:4px;border-radius:8px}
+.methods button{font-weight:600;background:none;border:0;border-radius:5px;font-size:14px;padding:8px 16px}
+button[aria-pressed=true]{background:var(--teal);color:white;box-shadow:0 1px 3px #002e3350}
+.budget{display:flex;align-items:center;gap:10px;flex:1;max-width:446px;font-size:14px}
+input{accent-color:var(--teal);flex:1;width:100%;min-width:55px}
+output{font:700 20px var(--mono);color:var(--teal);min-width:29px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:16px 24px;border-bottom:1px solid var(--line)}
+.stat span{font-size:13px;color:var(--muted)}
+.stat strong{display:block;font:600 26px/1.4 var(--mono)}
+.stat:first-child strong{color:var(--teal)}
+.maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4%;padding:22px}
+.maps .row{height:34px;margin-bottom:8px}
+.tiny,small{font-size:13px;color:var(--muted)}
+select{font-size:14px;padding:5px}
+.grid{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;background:#f3f6f52b;margin-left:32px;position:relative}
+.cell{aspect-ratio:1.54;display:grid;place-items:center;padding:0;border-radius:1px;border:none;position:relative;color:white;box-shadow:none}
+.cell[data-mark="test"]:after{content:"";width:26%;aspect-ratio:1;border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 1px #13223755}
+.cell[data-mark="seen"]:after{content:"+";font:700 16px/1 var(--mono);text-shadow:0 0 3px #193232}
+.cell.selected{outline:2px solid #152d39;outline-offset:1px;box-shadow:inset 0 0 0 2px white;z-index:2}
+.cell:hover{outline:2px solid #fff;outline-offset:-3px}
+.xlabels,.scale{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font:12px var(--mono);gap:10px;margin:8px 0 0 32px}
+.scale i{height:8px;flex:1;border-radius:2px}
+.ylabel{position:absolute;left:-30px;width:24px;text-align:right;transform:translateY(-50%);font:12px var(--mono);color:var(--muted)}
+.caption{text-align:center;padding:0 18px 16px;color:var(--muted);font-size:13px}
+.readout{background:#f0f7f5;padding:15px 22px}
+.readout b{font:600 16px/1.6 var(--mono);display:block}
+#worst{font-size:13px;border-color:#bdcbc6;color:var(--teal);font-weight:600}
+.plotarea,.explain{padding:22px 24px}
+.curves{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px}
+.curves svg{display:block;width:100%;overflow:visible}
+.key{display:flex;gap:15px;flex-wrap:wrap;font-size:13px;font-weight:600}
+.key i{display:inline-block;height:9px;width:9px;margin-right:5px;border-radius:50%}
+.insight{background:#f5f7f5;padding:14px;border-left:3px solid var(--teal);font-size:14px}
+summary{cursor:pointer;font-weight:650}
+.explain p{margin-top:12px;font-size:14px}
+footer{padding:4px 0 32px;font-size:13px;color:var(--muted)}
+@media(max-width:800px){
+ .maps,.curves{grid-template-columns:1fr;gap:24px}
+ .maps,.controls,.readout,.explain,.plotarea{padding:15px}
+ .stats{grid-template-columns:1fr 1fr;padding:13px 16px;gap:12px}
+ .stat strong{font-size:22px}
+ .intro{margin:18px 0}
+ .budget,.methods{width:100%;max-width:none}
+ .methods button{padding:8px 3px;flex:1;white-space:nowrap;font-size:13px}
+ .readout{display:grid;grid-template-columns:1fr 1fr}
+ .readout .inspect,#worst{grid-column:1/-1}
+ .cell[data-mark="seen"]:after{font-size:12px}
+ .caption{font-size:12px}
+ .brand small{display:none}
+ .grid,.scale,.xlabels{margin-left:25px}
+ .maps h3{font-size:14px}
+ .maps .row{gap:4px}
+ .cell{aspect-ratio:1.25}
+ .intro p{font-size:14px}
+}
+</style></head>
+<body>
+<header><div class="wrap">
+<div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true">
+<g stroke="#94dfce" fill="none" stroke-width="1.5"><circle cx="17" cy="17" r="14"/><ellipse cx="17" cy="17" rx="7" ry="14" transform="rotate(35 17 17)"/><path d="M1 17h32"/></g><circle cx="17" cy="17" r="3.6" fill="#ffca6c"/></svg>
+ION MAP <small>激光离子加速 · 离线回放</small></div>
+<a href="https://github.com/hanxoia/laser-ion-optimization">GitHub 源码 ↗</a>
+</div></header>
+<main class="wrap">
+<section class="intro">
+<div class="eyebrow">FIG 3H　/　143 个历史工况　·　20 组配对回放</div>
+<h1>找准峰值，能否画准整张能量图？</h1>
+<p>每轮揭示 5 个工况的测量值。切换选点规则，观察高斯过程对 29 个固定留出点的预测。</p>
+</section>
+<noscript>请启用 JavaScript，或查看仓库内的静态图和 CSV。</noscript>
+<section class="panel">
+<div class="controls row">
+<div class="methods" aria-label="选择采样规则">
+<button data-id="random">随机</button>
+<button data-id="uncertainty" aria-pressed="true">最大不确定性</button>
+<button data-id="ucb">置信上界</button>
+</div>
+<label class="budget" for="budget">已观测工况<input type="range" id="budget" min="30" max="90" step="5" value="60"><output id="count">60</output> / 114</label>
+</div>
+<div class="stats" id="stats" aria-live="polite"></div>
+<div class="maps">
+<figure><div class="row"><h3>历史测量 · MeV</h3><span class="tiny">示例路径　seed = 0</span></div>
+<div id="truth" class="grid"></div><div class="xlabels"><span>−200</span><span>0</span><span>200</span></div><div class="scale" id="tscale"></div></figure>
+<figure><div class="row"><h3>高斯过程 · MeV</h3><select id="layer" aria-label="右侧图层"><option value="pred">预测均值</option><option value="error">绝对误差</option><option value="std">后验标准差</option></select></div>
+<div id="estimate" class="grid"></div><div class="xlabels"><span>−200</span><span>0</span><span>200</span></div><div class="scale" id="pscale"></div></figure>
+</div>
+<div class="caption">横轴　靶位置 (μm)　 ·　纵轴　像散 (μm)　 ·　＋ 已观测　 ○ 固定留出　 ·　点击色块查看数据</div>
+<div class="readout row">
+<div class="inspect"><label for="pick" class="tiny">工况 </label><select id="pick"></select> <span class="tiny" id="tag"></span></div>
+<div class="tiny">历史值 (MeV)<b id="obs"></b></div>
+<div class="tiny">预测 (MeV)<b id="pred"></b></div>
+<div class="tiny">绝对误差 (MeV)<b id="err"></b></div>
+<div class="tiny">后验 σ (MeV)<b id="std"></b></div>
+<button id="worst">定位最大留出误差</button>
+</div>
+</section>
+<section class="panel plotarea">
+<div class="row"><h2>同一预算下的两种评价</h2><div class="key" id="key"></div></div>
+<p class="tiny">横轴为已观测工况数。每个点汇总 20 组起点，竖线对应当前预算。点击曲线图可更换预算。</p>
+<div class="curves">
+<figure><h3>留出 MAE (MeV)　↓</h3><svg id="maePlot" viewBox="0 0 446 211" aria-label="留出 MAE 曲线"></svg></figure>
+<figure><h3>候选池峰值命中率 (%)　↑</h3><svg id="hitPlot" viewBox="0 0 446 211" aria-label="候选池峰值命中率曲线"></svg></figure>
+</div>
+<p class="insight" id="insight"></p>
+</section>
+<details class="panel explain"><summary>数据、评分与适用范围</summary>
+<p>论文图 3(h) 的二维网格包含 143 个工况，每个值为 15 发的质子能量第 95 百分位指标的组内均值。网页展示全部历史数据供复核，模型拟合和选点仅使用当轮已揭示的标签。图上的留出点和未选点有不同用途。</p>
+<p>固定留出 29 个工况，另 114 点供采样。同一种子下，三种方法从相同的 30 点起步。随机法无放回抽样，最大不确定性法按后验标准差 σ 排序，置信上界按 μ + 2σ 排序。预测标准差描述模型对潜在函数的估计，未校准为实验误差条。</p>
+<p>页首 MAE、RMSE 和峰值差是 20 次回放的均值，命中率是其中至少观察到一次候选池最高历史值的比例。峰值差为池内最大值减去已观测最大值。地图与单点数字仅显示 seed = 0。重复起点共享同一张测量图，不代表跨实验的独立验证。</p>
+</details>
+</main>
+<footer class="wrap row"><span>B. Loughran 等 (2023) · <a href="https://doi.org/10.5281/zenodo.7886359">Zenodo 7886359</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span><span>图 3(h) 数组转表、建模与回放 · <a href="https://doi.org/10.1017/hpl.2023.23">原论文</a></span></footer>
+<script>
+const data=__PAYLOAD__;
+const el=id=>document.getElementById(id);
+const names={random:"随机",uncertainty:"最大不确定性",ucb:"置信上界"};
+const colors={random:"#52688b",uncertainty:"#008172",ucb:"#b45129"};
+const palette=["#201935","#443982","#256796","#109298","#79c698","#fae282"];
+const heat=["#211634","#7a2458","#c74653","#f58a51","#fcdb82"];
+let method="uncertainty",frame,chosen=43;
+function rgb(t,pal){
+  const u=Math.min(1,Math.max(0,t))*(pal.length-1),i=Math.min(Math.floor(u),pal.length-2);
+  const c=[1,3,5].map(k=>{
+    const part=j=>parseInt(pal[j].slice(k,k+2),16);
+    return Math.round(part(i)+(part(i+1)-part(i))*(u-i));
+  });
+  return "rgb("+c.join(",")+")";
+}
+function field(id,kind){
+  if(kind==="truth") return data.sites[id][2];
+  if(kind==="error") return Math.abs(frame.pred[id]-data.sites[id][2]);
+  return frame[kind][id];
+}
+function map(dest,kind,scale){
+  const pal=kind==="error"?heat:palette;
+  const max={truth:2.4,pred:2.4,error:1.5,std:.7}[kind];
+  let html="";
+  for(let row=10;row>=0;row--){
+    for(let col=0;col<13;col++){
+      const id=13*row+col, v=field(id,kind), type=data.test.includes(id)?"test":frame.seen.includes(id)?"seen":"";
+      const title="#"+id+" · "+v.toFixed(4)+" MeV";
+      html+='<button type="button" tabindex="-1" aria-label="'+title+'" data-point="'+id+'" data-mark="'+type+'" class="cell" title="'+title+'" style="background:'+rgb(v/max,pal)+'"></button>';
+    }
+  }
+  [2,0,-2].forEach((a,i)=>{html+='<div class="ylabel" style="top:'+((i*5+.5)/11*100)+'%">'+a+'</div>'});
+  el(dest).innerHTML=html;
+  el(scale).innerHTML='<span>0</span><i style="background:linear-gradient(90deg,'+pal.join(",")+')"></i><span>'+max.toFixed(1)+'</span>';
+}
+function select(id){
+  chosen=id;
+  el("pick").value=id;
+  document.querySelectorAll(".selected").forEach(n=>n.classList.remove("selected"));
+  document.querySelectorAll('[data-point="'+id+'"]').forEach(n=>n.classList.add("selected"));
+  el("obs").textContent=field(id,"truth").toFixed(4);
+  el("pred").textContent=field(id,"pred").toFixed(4);
+  el("err").textContent=field(id,"error").toFixed(4);
+  el("std").textContent=field(id,"std").toFixed(4);
+  el("tag").textContent=data.test.includes(id)?"固定留出":frame.seen.includes(id)?"已观测":"未选候选点";
+}
+function plot(name,k,budget){
+  const mae=k===1, lo=mae ? .2 : 0, hi=mae ? .35 : 1;
+  const px=b=>44+(b-30)*6.4,py=v=>175-(v-lo)/(hi-lo)*154;
+  const txt=(x,y,t,anchor)=>'<text x="'+x+'" y="'+y+'" fill="#566d76" font-size="12" text-anchor="'+anchor+'">'+t+'</text>';
+  let svg="";
+  for(let n=0;n<=6;n++) svg+=txt(px(30+n*10),197,30+n*10,"middle");
+  for(let n=0;n<=4;n++){
+    const v=lo+(hi-lo)*n/4,y=py(v);
+    svg+='<path d="M44 '+y+'H428" stroke="#dee8e8"/>'+txt(37,y+4,mae?v.toFixed(3):Math.round(v*100),"end");
+  }
+  svg+='<line x1="'+px(budget)+'" x2="'+px(budget)+'" y1="13" y2="180" stroke="#8a9ea3" stroke-dasharray="4 3"/>';
+  for(const m of [...Object.keys(names).filter(m=>m!==method),method]){
+    const rows=data.curves[m], c=colors[m],line=rows.map(r=>px(r[0])+","+py(r[k])).join(" ");
+    svg+='<polyline points="'+line+'" stroke="'+c+'" stroke-width="'+(m===method?3.2:1.8)+'" fill="none"/>';
+    for(const r of rows)svg+='<circle cx="'+px(r[0])+'" cy="'+py(r[k])+'" r="'+(r[0]===budget?4.8:2.6)+'" fill="'+c+'" stroke="white" stroke-width=".9"><title>'+names[m]+" · "+r[0]+" · "+(mae?r[k].toFixed(5):Math.round(r[k]*100)+"%")+'</title></circle>';
+  }
+  el(name).innerHTML=svg;
+}
+function render(){
+  const count=+el("budget").value,index=(count-30)/5;
+  frame=data.maps[method][index];
+  const r=data.curves[method][index];
+  el("count").textContent=count;
+  document.querySelectorAll("[data-id]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===method));
+  const stats=[["留出 MAE (MeV)",r[1].toFixed(4)],["留出 RMSE (MeV)",r[3].toFixed(4)],["峰值命中率",Math.round(100*r[4])+"%"],["平均峰值差 (MeV)",r[5].toFixed(4)]];
+  el("stats").innerHTML=stats.map(([k,v])=>'<div class="stat"><span>'+k+'</span><strong>'+v+'</strong></div>').join("");
+  map("truth","truth","tscale");map("estimate",el("layer").value,"pscale");
+  select(chosen);plot("maePlot",1,count);plot("hitPlot",4,count);
+  el("insight").textContent=names[method]+" · 预算 "+count+" 点时，留出 MAE 为 "+r[1].toFixed(4)+" ± "+r[2].toFixed(4)+" MeV（20 组起点的均值 ± 样本标准差）。其中 "+Math.round(20*r[4])+" 组已观察到候选池峰值。两项评价分别衡量整图重建和峰值发现。";
+}
+el("key").innerHTML=Object.keys(names).map(m=>'<span><i style="background:'+colors[m]+'"></i>'+names[m]+'</span>').join("");
+el("pick").innerHTML=data.sites.map(([x,y],i)=>'<option value="'+i+'">#'+i+'　('+x+', '+y+')</option>').join("");
+el("pick").onchange=e=>select(+e.target.value);
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-id],[data-point]");
+  if(!t)return;
+  if(t.hasAttribute("data-id")){method=t.dataset.id;render()}else{select(+t.dataset.point)}
+});
+el("worst").onclick=()=>select(data.test.reduce((a,b)=>field(a,"error")>field(b,"error")?a:b));
+el("budget").oninput=render;
+el("layer").onchange=render;
+for(const id of ["maePlot","hitPlot"])el(id).onclick=e=>{
+  const r=el(id).getBoundingClientRect();
+  el("budget").value=30+5*Math.round(((e.clientX-r.left)/r.width*446-44)/32);
+  render();
+};
+render();
+</script></body></html>
