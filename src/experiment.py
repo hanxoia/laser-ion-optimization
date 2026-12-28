@@ -16,6 +16,12 @@ SPLIT_SEED = 2026
 ALPHA = 0.1
 
 
+def ranked_candidates(available, score):
+    """Break near-ties on the symmetric lattice by stable coordinate ID."""
+    rank = np.lexsort((available, -np.round(score[available], 12)))
+    return available[rank]
+
+
 def hybrid_batch(available, mean, cov, noise=ALPHA):
     """One UCB query, then four integrated-variance reductions without labels.
 
@@ -27,8 +33,7 @@ def hybrid_batch(available, mean, cov, noise=ALPHA):
     score = mean + 2 * np.sqrt(np.maximum(0, np.diag(cov)))
     batch = []
     for _ in range(5):
-        rank = np.lexsort((available, -np.round(score[available], 12)))
-        chosen = available[rank[0]]
+        chosen = ranked_candidates(available, score)[0]
         batch.append(chosen)
         if len(batch) == 5:
             break
@@ -92,9 +97,7 @@ def acquire(method, available, mean, std, rng):
         score = mean + 2 * std
     else:
         raise ValueError(f"Unknown rule {method}")
-    # Resolve symmetrical lattice ties with a stable coordinate ID.
-    rank = np.lexsort((available, -np.round(score[available], 12)))
-    return available[rank[:5]]
+    return ranked_candidates(available, score)[:5]
 
 
 def trial(x, y, pool, seed, method):
