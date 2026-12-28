@@ -62,6 +62,18 @@ select{font-size:14px;padding:5px}
 .key{display:flex;gap:15px;flex-wrap:wrap;font-size:13px;font-weight:600}
 .key i{display:inline-block;height:9px;width:9px;margin-right:5px;border-radius:50%}
 .insight{background:#f5f7f5;padding:14px;border-left:3px solid var(--teal);font-size:14px}
+.protocol{margin-top:16px}
+.protocol label{font-weight:600}
+.protocol select{margin-left:6px;font-weight:400}
+.compare{width:100%;border-collapse:collapse;margin:16px 0;text-align:right;font-variant-numeric:tabular-nums}
+.compare td,.compare th{padding:8px;border-bottom:1px solid var(--line)}
+.compare th:first-child{text-align:left}
+.compare thead{font-size:13px;color:var(--muted)}
+.compare td:nth-child(2){width:34%}
+.compare .score{display:block;padding:3px 8px;background:linear-gradient(90deg,#dcefeb var(--w),#f5f8f8 var(--w))}
+.compare .win{color:var(--teal)}
+.compare .loss{color:#a1431f}
+.compare button{min-width:60px;font-size:14px;padding:4px 8px}
 summary{cursor:pointer;font-weight:650}
 .explain p{margin-top:12px;font-size:14px}
 footer{padding:4px 0 32px;font-size:13px;color:var(--muted)}
@@ -83,6 +95,13 @@ footer{padding:4px 0 32px;font-size:13px;color:var(--muted)}
  .maps .row{gap:4px}
  .cell{aspect-ratio:1.25}
  .intro p{font-size:14px}
+ .compare{font-size:13px}
+ .compare td,.compare th{padding:6px 2px}
+ .compare thead,.compare button{font-size:12px}
+ .compare button{padding:5px 6px;min-width:40px}
+ .compare td:nth-child(2){width:21%}
+ .compare .score{padding:3px}
+ .protocol{gap:8px}
 }
 </style></head>
 <body>
@@ -94,9 +113,14 @@ ION MAP <small>激光离子加速 · 离线回放</small></div>
 </div></header>
 <main class="wrap">
 <section class="intro">
-<div class="eyebrow">FIG 3H　/　143 个历史工况　·　20 组配对回放</div>
+<div class="eyebrow">FIG 3H　/　143 个历史工况　·　6 种留出方式　·　20 组配对起点</div>
 <h1>找准峰值，能否画准整张能量图？</h1>
-<p>每轮揭示 5 个工况的测量值。切换选点规则，观察高斯过程对 29 个固定留出点的预测。</p>
+<p>每轮揭示 5 个工况。先试混合策略，再隐藏整条靶位置带，看看它还能否同时降低误差、找到峰值。</p>
+<div class="row protocol">
+<label for="split">留出方式<select id="split"></select></label>
+<span class="tiny" id="population"></span>
+<a href="#compare">比较六种留出方式 ↓</a>
+</div>
 </section>
 <noscript>请启用 JavaScript，或查看仓库内的静态图和 CSV。</noscript>
 <section class="panel">
@@ -105,8 +129,9 @@ ION MAP <small>激光离子加速 · 离线回放</small></div>
 <button data-id="random">随机</button>
 <button data-id="uncertainty" aria-pressed="true">最大不确定性</button>
 <button data-id="ucb">置信上界</button>
+<button data-id="hybrid">混合 1+4</button>
 </div>
-<label class="budget" for="budget">已观测工况<input type="range" id="budget" min="30" max="90" step="5" value="60"><output id="count">60</output> / 114</label>
+<label class="budget" for="budget">已观测工况<input type="range" id="budget" min="30" max="90" step="5" value="60"><output id="count">60</output> / <span id="pool">114</span></label>
 </div>
 <div class="stats" id="stats" aria-live="polite"></div>
 <div class="maps">
@@ -134,18 +159,29 @@ ION MAP <small>激光离子加速 · 离线回放</small></div>
 </div>
 <p class="insight" id="insight"></p>
 </section>
+<section class="panel plotarea" id="compare">
+<div class="row"><h2>从零散留点到整带留出</h2><strong id="caseTitle"></strong></div>
+<p class="tiny">点击分区切换上方地图。Z1 至 Z5 从左至右覆盖全部靶位置。每行沿用相同的预算，按该区的 20 组起点统计。</p>
+<table class="compare">
+<thead><tr><th>留出</th><th>MAE<br>MeV</th><th>相对随机<br>Δ MeV</th><th>误差胜出<br>组数</th><th>新增命中<br>初始未中</th></tr></thead>
+<tbody id="cases"></tbody>
+</table>
+<p class="insight" id="comparison" aria-live="polite"></p>
+<p class="tiny" style="margin-top:12px">Δ 为本方法 MAE 减去同起点随机法 MAE，负数代表误差更低。各区的候选池会变化，尤其 Z3 排除了全图最高点 #98。整带留出仍然复用同一次扫描。</p>
+</section>
 <details class="panel explain"><summary>数据、评分与适用范围</summary>
 <p>论文图 3(h) 的二维网格包含 143 个工况，每个值为 15 发的质子能量第 95 百分位指标的组内均值。网页展示全部历史数据供复核，模型拟合和选点仅使用当轮已揭示的标签。图上的留出点和未选点有不同用途。</p>
-<p>固定留出 29 个工况，另 114 点供采样。同一种子下，三种方法从相同的 30 点起步。随机法无放回抽样，最大不确定性法按后验标准差 σ 排序，置信上界按 μ + 2σ 排序。预测标准差描述模型对潜在函数的估计，未校准为实验误差条。</p>
+<p>散点留出 29 个工况，整带留出 22 或 33 个。同一分区和种子下，四种方法从相同的 30 点起步。随机法无放回抽样，最大不确定性法按后验标准差 σ 排序，置信上界按 μ + 2σ 排序。混合法先按置信上界挑 1 点，随后逐个选择预计让全图方差总和下降最多的 4 点，批内只更新协方差。σ 未校准为实验误差条。</p>
 <p>页首 MAE、RMSE 和峰值差是 20 次回放的均值，命中率是其中至少观察到一次候选池最高历史值的比例。峰值差为池内最大值减去已观测最大值。地图与单点数字仅显示 seed = 0。重复起点共享同一张测量图，不代表跨实验的独立验证。</p>
 </details>
 </main>
 <footer class="wrap row"><span>B. Loughran 等 (2023) · <a href="https://doi.org/10.5281/zenodo.7886359">Zenodo 7886359</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span><span>图 3(h) 数组转表、建模与回放 · <a href="https://doi.org/10.1017/hpl.2023.23">原论文</a></span></footer>
 <script>
-const data=__PAYLOAD__;
+const datasets=__PAYLOAD__;
+let data=datasets.scattered;
 const el=id=>document.getElementById(id);
-const names={random:"随机",uncertainty:"最大不确定性",ucb:"置信上界"};
-const colors={random:"#52688b",uncertainty:"#008172",ucb:"#b45129"};
+const names={random:"随机",uncertainty:"最大不确定性",ucb:"置信上界",hybrid:"混合 1+4"};
+const colors={random:"#52688b",uncertainty:"#008172",ucb:"#b45129",hybrid:"#7652b7"};
 const palette=["#201935","#443982","#256796","#109298","#79c698","#fae282"];
 const heat=["#211634","#7a2458","#c74653","#f58a51","#fcdb82"];
 let method="uncertainty",frame,chosen=43;
@@ -164,7 +200,7 @@ function field(id,kind){
 }
 function map(dest,kind,scale){
   const pal=kind==="error"?heat:palette;
-  const max={truth:2.4,pred:2.4,error:1.5,std:.7}[kind];
+  const max={truth:2.4,pred:2.4,error:1.6,std:.7}[kind];
   let html="";
   for(let row=10;row>=0;row--){
     for(let col=0;col<13;col++){
@@ -189,7 +225,9 @@ function select(id){
   el("tag").textContent=data.test.includes(id)?"固定留出":frame.seen.includes(id)?"已观测":"未选候选点";
 }
 function plot(name,k,budget){
-  const mae=k===1, lo=mae ? .2 : 0, hi=mae ? .35 : 1;
+  const mae=k===1, errors=Object.values(data.curves).flat().map(r=>r[1]);
+  const lo=mae ? Math.floor(Math.min(...errors)*20)/20 : 0;
+  const hi=mae ? Math.ceil(Math.max(...errors)*20)/20 : 1;
   const px=b=>44+(b-30)*6.4,py=v=>175-(v-lo)/(hi-lo)*154;
   const txt=(x,y,t,anchor)=>'<text x="'+x+'" y="'+y+'" fill="#566d76" font-size="12" text-anchor="'+anchor+'">'+t+'</text>';
   let svg="";
@@ -206,8 +244,33 @@ function plot(name,k,budget){
   }
   el(name).innerHTML=svg;
 }
+function compare(index,count){
+  const current=el("split").value;
+  const rows=Object.entries(datasets).map(([key,d])=>[key,d.pairs[method][index]]);
+  el("caseTitle").textContent=names[method]+" · "+count+" 点";
+  el("cases").innerHTML=rows.map(([key,r])=>{
+    const delta=r.mae_delta;
+    const caption=key==="scattered"?"散点":key;
+    const diff=method==="random"?"—":(delta>0?"+":"")+delta.toFixed(4);
+    const wins=method==="random"?"—":r.mae_wins+"/"+r.trials;
+    return '<tr><th scope="row"><button data-split="'+key+'" aria-pressed="'+(key===current)+'">'+caption+
+      '</button></th><td><span class="score" style="--w:'+Math.min(100,r.mae*100)+'%">'+r.mae.toFixed(4)+
+      '</span></td><td class="'+(delta<0?"win":delta>0?"loss":"")+'">'+diff+
+      '</td><td>'+wins+'</td><td>'+r.new_hits+'/'+r.initial_misses+'</td></tr>';
+  }).join("");
+  const blocked=rows.slice(1).map(r=>r[1]);
+  const sum=key=>blocked.reduce((total,row)=>total+row[key],0);
+  el("comparison").textContent="五个整带等权平均 MAE 为 "+(sum("mae")/blocked.length).toFixed(5)+
+    " MeV。排除起始阶段已找到峰值的路径，剩余 "+sum("initial_misses")+" 条中有 "+
+    sum("new_hits")+" 条在该预算内命中各自的候选池峰值。";
+}
 function render(){
   const count=+el("budget").value,index=(count-30)/5;
+  data=datasets[el("split").value];
+  el("pool").textContent=data.sites.length-data.test.length;
+  const peak=Math.max(...data.sites.filter((_,i)=>!data.test.includes(i)).map(s=>s[2]));
+  el("population").textContent="留出 "+data.test.length+" 点　·　候选池峰值 "+peak.toFixed(4)+" MeV";
+  compare(index,count);
   frame=data.maps[method][index];
   const r=data.curves[method][index];
   el("count").textContent=count;
@@ -218,6 +281,20 @@ function render(){
   select(chosen);plot("maePlot",1,count);plot("hitPlot",4,count);
   el("insight").textContent=names[method]+" · 预算 "+count+" 点时，留出 MAE 为 "+r[1].toFixed(4)+" ± "+r[2].toFixed(4)+" MeV（20 组起点的均值 ± 样本标准差）。其中 "+Math.round(20*r[4])+" 组已观察到候选池峰值。两项评价分别衡量整图重建和峰值发现。";
 }
+el("split").innerHTML=Object.entries(datasets).map(([key,d])=>{
+  const z=d.test.map(i=>d.sites[i][0]);
+  const label=key==="scattered"?"散点 · 随机留出":key+" · "+Math.min(...z)+" 至 "+Math.max(...z)+" μm";
+  return '<option value="'+key+'">'+label+'</option>';
+}).join("");
+el("split").onchange=render;
+el("cases").onclick=e=>{
+  const button=e.target.closest("[data-split]");
+  if(!button)return;
+  el("split").value=button.dataset.split;
+  render();
+  el("split").focus({preventScroll:true});
+  el("split").scrollIntoView({block:"start"});
+};
 el("key").innerHTML=Object.keys(names).map(m=>'<span><i style="background:'+colors[m]+'"></i>'+names[m]+'</span>').join("");
 el("pick").innerHTML=data.sites.map(([x,y],i)=>'<option value="'+i+'">#'+i+'　('+x+', '+y+')</option>').join("");
 el("pick").onchange=e=>select(+e.target.value);

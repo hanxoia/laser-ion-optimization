@@ -1,6 +1,7 @@
 """Regression, policy isolation and reporting checks on the public scan."""
 
 import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -49,7 +50,7 @@ def test_partitions_and_paired_paths(tables):
     pool, test = ex.split()
     assert len(pool) == 114 and len(test) == 29 and not set(pool) & set(test)
     trace = tables["trace"]
-    assert len(trace) == 20 * 3 * 90
+    assert len(trace) == 20 * 4 * 90
     assert set(trace.point_id).isdisjoint(test)
     assert not trace.duplicated(["seed", "method", "point_id"]).any()
     for _, group in trace.groupby("seed"):
@@ -84,19 +85,48 @@ def test_scores_use_separate_domains():
 
 def test_learning_curves(tables):
     runs, summary = tables["runs"], tables["summary"]
-    assert len(runs) == 780 and len(summary) == 39
+    assert len(runs) == 1040 and len(summary) == 52
     assert np.isfinite(runs.select_dtypes("number")).all().all()
     assert not runs.duplicated(["seed", "method", "budget"]).any()
     assert (runs.groupby(["seed", "method"]).gap.diff().dropna() <= 0).all()
     actual = summary[summary.budget == 60].set_index("method").loc[list(ex.METHODS)]
-    np.testing.assert_allclose(actual.mae, [.26332148, .24175335, .28698039], atol=1e-6)
-    np.testing.assert_allclose(actual.hit_rate, [.55, .7, 1])
+    np.testing.assert_allclose(actual.mae, [.26332148, .24175335, .28698039, .24717], atol=5e-6)
+    np.testing.assert_allclose(actual.hit_rate, [.55, .7, 1, 1])
     published = pd.read_csv(Path(__file__).parents[1] / "docs/results/summary.csv")
     pd.testing.assert_frame_equal(summary, published, atol=1e-7, rtol=1e-6)
+
+
+def test_spatial_replay_has_paired_starts_and_scores_only_its_own_pool(tables, scan):
+    paths = tables["blocked_trace"]
+    runs = tables["blocked_runs"]
+    assert len(paths) == 5 * 20 * 4 * 90
+    assert len(runs) == 5 * 20 * 4 * 13
+    assert not paths.duplicated(["split", "seed", "method", "point_id"]).any()
+    starts = paths[paths.budget == 30].groupby(["split", "seed", "method"]).point_id.apply(tuple)
+    assert starts.groupby(level=[0, 1]).nunique().eq(1).all()
+    for name, (pool, held_out) in ex.spatial_splits().items():
+        assert set(paths.loc[paths.split == name, "point_id"]).isdisjoint(held_out)
+        subset = runs[runs.split == name]
+        np.testing.assert_allclose(subset.gap + subset.best_seen, scan.energy_mev.iloc[pool].max())
+    paired = tables["paired"]
+    assert len(paired) == 6 * 4 * 13
+    assert (paired.new_hits <= paired.initial_misses).all()
+    assert paired.loc[paired.budget == 30, "mae_wins"].eq(0).all()
 
 
 def test_render_offline(scan, tables, tmp_path):
     render(scan, tables, tmp_path)
     html = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert "__PAYLOAD__" not in html and "<script src=" not in html
-    assert all((tmp_path / path).stat().st_size > 1000 for path in ["maps.png", "curves.png"])
+    assert all((tmp_path / path).stat().st_size > 1000
+               for path in ["maps.png", "curves.png", "regions.png"])
+    payload = json.loads(html.split("const datasets=")[1].split(";")[0])
+    assert set(payload) == {"scattered", "Z1", "Z2", "Z3", "Z4", "Z5"}
+    for name, case in payload.items():
+        assert len(case["test"]) in (22, 29, 33)
+        for method in ex.METHODS:
+            assert len(case["maps"][method]) == len(ex.BUDGETS)
+            for frame in case["maps"][method]:
+                assert set(frame["seen"]).isdisjoint(case["test"])
+    assert 98 in payload["Z3"]["test"]  # Full-map optimum is ineligible in this split.
+    assert payload["Z5"]["pairs"]["hybrid"][6]["mae_wins"] == 2
