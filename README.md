@@ -1,5 +1,9 @@
 # ION MAP · 激光离子加速的能量预测与离线寻优
 
+**[算法实验室](https://hanxoia.github.io/laser-ion-optimization/study/)** · [推导与面试实验](docs/defense.md) · [结果表](docs/study/)
+
+九种策略在归档图六种留出划分和三个合成场景上形成 11,340 行配对回放。动态配额在散点留出时的重建 MAE 低于随机法，整带时高于随机法。可切换目标、预算和配对区间。
+
 A batch Gaussian process replay on 143 archived laser–ion measurements tests four acquisition policies under scattered and contiguous holdouts.
 
 **[打开交互实验](https://hanxoia.github.io/laser-ion-optimization/)**　·　[运行项目](#运行项目)　·　[实验数据与许可](data/README.md)　·　[全部结果](docs/results)　·　[测试](tests/test_experiment.py)

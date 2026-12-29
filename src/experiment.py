@@ -22,12 +22,14 @@ def ranked_candidates(available, score):
     return available[rank]
 
 
-def hybrid_batch(available, mean, cov, noise=ALPHA):
-    """One UCB query, then four integrated-variance reductions without labels.
+def hybrid_batch(available, mean, cov, noise=ALPHA, ucb_count=1):
+    """Condition after each UCB or integrated-variance pick, without labels.
 
     Covariance and the diagonal noise variance must have the same units. The
     design measure assigns equal weight to each of the 143 known coordinates.
     """
+    if not 1 <= ucb_count <= 5:
+        raise ValueError("UCB quota must be 1..5")
     if len(available) < 5:
         raise ValueError("Need at least five choices")
     score = mean + 2 * np.sqrt(np.maximum(0, np.diag(cov)))
@@ -41,7 +43,10 @@ def hybrid_batch(available, mean, cov, noise=ALPHA):
         # Condition the latent covariance only. No new mean or label is needed.
         column = cov[:, chosen]
         cov = cov - np.outer(column, column) / (cov[chosen, chosen] + noise)
-        score = np.sum(cov ** 2, axis=0) / (np.diag(cov) + noise)
+        if len(batch) < ucb_count:
+            score = mean + 2 * np.sqrt(np.maximum(0, np.diag(cov)))
+        else:
+            score = np.sum(cov ** 2, axis=0) / (np.diag(cov) + noise)
     return np.asarray(batch)
 
 
