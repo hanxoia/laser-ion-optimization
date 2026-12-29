@@ -141,6 +141,19 @@ def paired(runs):
     return pd.DataFrame(rows)
 
 
+def conditional_rates(runs):
+    """Compute within-partition ratios first, then average the strip rates."""
+    keys = ["scenario", "method", "budget"]
+    counts = runs.groupby(keys, as_index=False).agg(
+        found=("new_hit", "sum"), initial=("start_hit", "sum"), trials=("start_hit", "size"))
+    if (counts.initial >= counts.trials).any():
+        raise ValueError("No eligible starts for the conditional rate")
+    counts["new_hit_rate"] = counts.found / (counts.trials - counts.initial)
+    strips = counts[counts.scenario.str.startswith("Z")].assign(scenario="blocked")
+    avg = strips.groupby(keys, as_index=False).new_hit_rate.mean()
+    return pd.concat([counts[keys + ["new_hit_rate"]], avg], ignore_index=True)
+
+
 def tables():
     with threadpool_limits(limits=1):
         runs = pd.concat([replay(case) for case in scenarios()], ignore_index=True)
@@ -150,6 +163,8 @@ def tables():
     z = z.groupby(keys + ["seed"], as_index=False).mean(numeric_only=True)
     all_runs = pd.concat([runs, z], ignore_index=True)
     stats = all_runs.groupby(keys, as_index=False).mean(numeric_only=True).drop(columns="seed")
+    stats = stats.drop(columns="new_hit").merge(conditional_rates(runs), on=keys,
+                                                  validate="1:1")
     return dict(paths=runs, policies=stats.merge(paired(all_runs), on=keys, validate="1:1"))
 
 

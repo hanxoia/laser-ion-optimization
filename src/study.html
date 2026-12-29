@@ -90,7 +90,7 @@ function replay(){
  const rows=data.policies.filter(r=>r.scenario===scene&&r.budget===n);
  const one=rows.find(r=>r.method===method);
  const synthetic=['Twin','Noisy','Branin'].includes(scene),unit=synthetic?' · 合成分数':' · MeV';
- const conditional=r=>r.new_hit/(1-r.start_hit);
+ const conditional=r=>r.new_hit_rate;
  const metrics={mae:'留出 MAE'+unit+' ↓',gap:'推荐点与峰值之差'+unit+' ↓',hit:'总命中率 ↑',new_hit:'起点未命中后的新增命中率 ↑',cumulative:'累计遗憾'+unit+' ↓'};
  const up=m==='hit'||m==='new_hit';
  plot(metrics[m],rows.map(r=>[nameOf[r.method],m==='new_hit'?conditional(r):r[m]]),up?'max':'min',up?pct:fmt);

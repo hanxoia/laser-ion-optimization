@@ -72,3 +72,13 @@ def test_offline_export_matches_the_numeric_record(tmp_path):
         assert list(csv.DictReader(f)) == [{"trial": "4", "value": "0.125"}]
     html = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert '"value":0.125' in html and "@@TABLES@@" not in html
+
+
+def test_conditional_hits_weight_each_strip_equally_after_exclusions():
+    from src.study import conditional_rates
+    # A: 1/1, B: 0/2. The strip average is 1/2, pooled 1/3.
+    runs = pd.DataFrame(dict(scenario=["Z1", "Z1", "Z2", "Z2"],
+                             method="ei", budget=45, start_hit=[1, 0, 0, 0],
+                             new_hit=[0, 1, 0, 0]))
+    rates = conditional_rates(runs)
+    assert rates.loc[rates.scenario == "blocked", "new_hit_rate"].item() == .5
