@@ -1,5 +1,9 @@
 # ION MAP · 激光离子加速的能量预测与离线寻优
 
+**[迁移验证实验台](https://hanxoia.github.io/laser-ion-optimization/transfer/)** · [算法推导与面试追问](docs/transfer_notes.md) · [评分约定](docs/transfer_protocol.md) · [逐项结果](docs/transfer/)
+
+新增同一扫描的三种响应，完成 1,440 次配对回放。对图 h 的动态选点，收缩使五带 MAE 从 0.53401 降至 0.48612 MeV，直接使用观测均值仍略好。
+
 **[算法实验室](https://hanxoia.github.io/laser-ion-optimization/study/)** · [推导与面试实验](docs/defense.md) · [结果表](docs/study/)
 
 九种策略在归档图六种留出划分和三个合成场景上形成 11,340 行配对回放。动态配额在散点留出时的重建 MAE 低于随机法，整带时高于随机法。可切换目标、预算和配对区间。

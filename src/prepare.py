@@ -14,7 +14,7 @@ URL = "https://zenodo.org/records/7886359/files/Fig3c_data.pickle?download=1"
 EXPECTED = "7c58568362e47cff62837d3ab5b62f41332788cb6d898291145ad3c73e2a3921"
 
 
-def export(blob: bytes) -> str:
+def buffers(blob: bytes):
     """Never execute the source pickle. This layout is specific to the pinned file."""
     if hashlib.sha256(blob).hexdigest() != EXPECTED:
         raise ValueError("Fig3c_data.pickle does not match the published snapshot")
@@ -24,6 +24,11 @@ def export(blob: bytes) -> str:
         raise ValueError("Unexpected Fig. 3 buffer layout")
     # u[0], v[0] and I[3] in Fig3_plotting.py. All four image blocks are Fortran-order.
     z, astig, *images = blocks
+    return z, astig, images
+
+
+def export(blob: bytes) -> str:
+    z, astig, images = buffers(blob)
     energy = images[3].reshape(11, 13, order="F")
     table = io.StringIO()
     writer = csv.writer(table, lineterminator="\n")

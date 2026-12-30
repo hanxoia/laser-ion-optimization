@@ -24,3 +24,4 @@ jobs:
       - run: python -m pytest -q
       - run: python -m src.run --out build/replay
       - run: python -m src.study --out build/study
+      - run: python -m src.transfer --check

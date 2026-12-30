@@ -30,3 +30,18 @@ python -m src.run --data build/scan.csv --out build/rebuilt
 - [scan.csv](scan.csv) SHA-256 为 `0931699c8e017665fc04b93782a3f50588ac573ca264cc880bd2e3a6b545fc2a`。
 
 [返回项目页](../README.md) · [提取脚本](../src/prepare.py)
+
+## 四个响应的派生表
+
+[responses.csv](responses.csv) 使用同一原件与许可。[列含义及原图](../docs/external_sources.md)给出数组顺序。把已下载的 Fig3c_data.pickle 放在仓库根目录后，在该目录运行下列 Python 代码生成对照文件。
+
+```python
+from pathlib import Path
+import numpy as np
+from src.prepare import buffers
+
+_, _, images = buffers(Path("Fig3c_data.pickle").read_bytes())
+table = np.column_stack([np.arange(143)] + [a.reshape(11, 13, order="F").ravel() for a in images])
+np.savetxt("reproduced.csv", table, delimiter=",", comments="", header="point_id,e,f,g,h",
+           fmt=["%d"] + ["%.17g"] * 4)
+```
